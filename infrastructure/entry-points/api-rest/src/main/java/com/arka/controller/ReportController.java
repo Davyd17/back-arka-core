@@ -60,7 +60,7 @@ public class ReportController {
     })
     @GetMapping("warehouse/{warehouseId}/low-stock")
     public final ResponseEntity<byte[]> getLowStockReport(
-            @Parameter(description = "Target warehouse inventory ID", example = "1")
+            @Parameter(description = "Target warehouse ID", example = "1")
             @PathVariable Long warehouseId,
             @Parameter(description = "Stock threshold value", example = "40")
             @RequestParam(defaultValue = "40") int threshold,

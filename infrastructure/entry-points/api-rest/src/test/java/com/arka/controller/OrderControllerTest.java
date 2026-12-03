@@ -3,6 +3,7 @@ package com.arka.controller;
 import com.arka.JwtService;
 import com.arka.enums.OrderStatus;
 import com.arka.enums.OrderType;
+import com.arka.exceptions.InsufficientStockException;
 import com.arka.exceptions.UnauthorizedException;
 import com.arka.mappers.OrderRestMapperImpl;
 import com.arka.notification.SendOrderStatusUpdatedEmailUseCase;
@@ -10,10 +11,13 @@ import com.arka.order.CreateOrderUseCase;
 import com.arka.order.FindOrdersByEmailUseCase;
 import com.arka.order.ModifyOrderUseCase;
 import com.arka.order.UpdateOrderStatusUseCase;
+import com.arka.order.dto.CreateOrderIn;
 import com.arka.order.dto.CreateOrderOut;
 import com.arka.order.dto.OrderOut;
 import com.arka.order.dto.UpdateOrderOut;
 import com.arka.product.dto.ProductSummaryOut;
+import com.arka.request.CreateOrderRequest;
+import com.arka.request.UpdateOrderRequest;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,8 +36,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -290,6 +293,41 @@ class OrderControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(invalidRequest)))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void shouldReturn409ConflictWhenRequiredStockNotAvailable() throws Exception {
+
+        CreateOrderIn failOrder = new CreateOrderIn(
+                "FAIL ORDER",
+                OrderType.SALES,
+                List.of(new CreateOrderIn.Item(
+                        1L,
+                        500
+                )));
+
+        Map<String, Object> item = Map.of(
+                "productId", 1L,
+                "quantity", 500
+        );
+
+        Map<String, Object> invalidRequest = Map.of(
+                "notes", "FAIL ORDER",
+                "type", OrderType.SALES,
+                "items", Set.of(item)
+        );
+
+        when(createOrderUseCase.execute(eq(failOrder), eq(OWNER_EMAIL)))
+                .thenThrow(new InsufficientStockException("Insufficient stock available"));
+
+        mockMvc.perform(post("/api/v1/orders")
+                        .with(jwt().jwt(builder -> builder.subject(OWNER_EMAIL)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(invalidRequest)))
+                .andExpect(status().isConflict());
+
+        verify(createOrderUseCase).execute(eq(failOrder), eq(OWNER_EMAIL));
+        verifyNoMoreInteractions(createOrderUseCase);
     }
 
     @Test

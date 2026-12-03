@@ -1,8 +1,7 @@
 package com.arka.product;
 
 import com.arka.report.dto.ProductSalesReportOut;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -31,4 +30,6 @@ public interface ProductRepository extends JpaRepository<ProductEntity, Long> {
     List<ProductSalesReportOut> getTopSellingProductsFromDateRange(
             @Param("since") Instant since,
             @Param("until") Instant until);
+
+    boolean existsById(@NotNull Long productId);
 }

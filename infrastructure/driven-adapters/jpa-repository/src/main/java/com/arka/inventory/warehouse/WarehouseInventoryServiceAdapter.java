@@ -19,9 +19,9 @@ public class WarehouseInventoryServiceAdapter implements WarehouseInventoryGatew
     private final WarehouseInventoryEntityMapper mapper;
 
     @Override
-    public Optional<WarehouseInventory> findInventoryByWarehouseAndProduct(Long locationId, Long productId) {
-        return repository.findByProductIdAndWarehouseId(locationId, productId)
-                .map(mapper::toDomain);
+    public Optional<WarehouseInventory> findInventoryFor(Long productId, Long warehouseId) {
+        return repository.findByProductIdAndWarehouseId(
+                productId, warehouseId).map(mapper::toDomain);
     }
 
     @Override

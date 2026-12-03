@@ -8,7 +8,7 @@ import java.util.Optional;
 
 public interface WarehouseInventoryGateway {
 
-    Optional<WarehouseInventory> findInventoryByWarehouseAndProduct(Long locationId, Long productId);
+    Optional<WarehouseInventory> findInventoryFor(Long productId, Long warehouseId);
 
     WarehouseInventory save(WarehouseInventory inventory);
 

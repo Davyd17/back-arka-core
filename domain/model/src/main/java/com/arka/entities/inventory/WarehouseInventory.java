@@ -26,13 +26,10 @@ public class WarehouseInventory {
     private Deque<InventoryMovement> inventoryMovements;
 
     public static WarehouseInventory create(Warehouse warehouse,
-                                            Product product,
-                                            int initialStock){
+                                            Product product){
 
-        validateGreaterThanZero(initialStock);
-
-        return WarehouseInventory.builder()
-                .stock(initialStock)
+        return  WarehouseInventory.builder()
+                .stock(0)
                 .warehouse(warehouse)
                 .product(product)
                 .inventoryMovements(new ArrayDeque<>())

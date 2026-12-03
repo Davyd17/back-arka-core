@@ -2,9 +2,11 @@ package com.arka.model.inventory;
 
 import com.arka.entities.Employee;
 import com.arka.entities.Warehouse;
+import com.arka.entities.inventory.InventoryMovement;
 import com.arka.entities.inventory.WarehouseInventory;
 import com.arka.entities.product.Product;
 import com.arka.enums.InventoryMovementType;
+import com.arka.exceptions.InsufficientStockException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -19,10 +21,15 @@ class WarehouseInventoryTest {
     private WarehouseInventory inventory;
     private Warehouse warehouse;
     private Product product;
+    private Employee employee;
 
     @BeforeEach
     void setUp() {
+        warehouse = buildWarehouse(1L, true);
+        product = buildProduct(1L, BigDecimal.valueOf(10.00), true);
+        employee = buildEmployee(2L);
 
+        inventory = WarehouseInventory.create(warehouse, product);
     }
 
     private Product buildProduct(Long id, BigDecimal price, boolean active) {
@@ -30,92 +37,143 @@ class WarehouseInventoryTest {
                 price, new HashMap<>(), null, active);
     }
 
-    private Warehouse buildWarehouse(Long id, boolean active){
+    private Warehouse buildWarehouse(Long id, boolean active) {
         return new Warehouse(id, active, null);
     }
 
-    private Employee buildEmployee(Long id){
+    private Employee buildEmployee(Long id) {
         return new Employee(id, Math.toIntExact(10 + id), null);
     }
 
     // -- create --
 
     @Test
-    void shouldCreateInventoryWithInitialStock(){
-        warehouse = buildWarehouse(1L, true);
-        product = buildProduct(1L, BigDecimal.valueOf(10.00), true);
+    void shouldCreateInventoryWithZeroStockAndNoMovements() {
+        assertEquals(0, inventory.getStock());
+        assertTrue(inventory.getInventoryMovements().isEmpty());
+    }
 
-        inventory = WarehouseInventory.create(warehouse, product, 20);
+    @Test
+    void shouldCreateInventoryForTheGivenWarehouseAndProduct() {
+        assertSame(warehouse, inventory.getWarehouse());
+        assertSame(product, inventory.getProduct());
+    }
+
+    // -- addStock --
+
+    @Test
+    void shouldAddStockToEmptyInventory() {
+        inventory.addStock(20, employee);
 
         assertEquals(20, inventory.getStock());
     }
 
     @Test
-    void shouldThrowWhenInitialStockIsZeroOrNegative(){
-        warehouse = buildWarehouse(1L, true);
-        product = buildProduct(1L, BigDecimal.valueOf(10.00), true);
+    void shouldAccumulateStockAcrossSeveralAdditions() {
+        inventory.addStock(20, employee);
+        inventory.addStock(15, employee);
 
-        assertThrows(IllegalArgumentException.class, () ->
-                WarehouseInventory.create(warehouse, product, 0));
-
-        assertThrows(IllegalArgumentException.class, () ->
-                WarehouseInventory.create(warehouse, product, -4));
-    }
-
-    //-- addStock --
-    @Test
-    void shouldAddStockToExistenceProduct(){
-        warehouse = buildWarehouse(1L, true);
-        product = buildProduct(1L, BigDecimal.valueOf(10.00), true);
-        inventory = WarehouseInventory.create(warehouse, product, 20);
-
-        inventory.addStock(20, buildEmployee(2L));
-
-        assertEquals(40, inventory.getStock());
+        assertEquals(35, inventory.getStock());
+        assertEquals(2, inventory.getInventoryMovements().size());
     }
 
     @Test
-    void shouldAddInventoryMovementWhenAddStock(){
-        warehouse = buildWarehouse(1L, true);
-        product = buildProduct(1L, BigDecimal.valueOf(10.00), true);
-
-        inventory = WarehouseInventory.create(warehouse, product, 20);
-
-        inventory.addStock(10, buildEmployee(3L));
+    void shouldAddInventoryMovementWhenAddStock() {
+        inventory.addStock(10, employee);
 
         assertEquals(1, inventory.getInventoryMovements().size());
-        assertThat(inventory.getInventoryMovements().getFirst().getType())
-                .isEqualByComparingTo(InventoryMovementType.IN);
+
+        InventoryMovement movement = inventory.getInventoryMovements().getFirst();
+        assertThat(movement.getType()).isEqualByComparingTo(InventoryMovementType.IN);
+        assertEquals(10, movement.getQuantity());
+        assertEquals(0, movement.getPreviousStock());
+        assertEquals(10, movement.getNewStock());
+        assertSame(employee, movement.getEmployee());
     }
 
+    @Test
+    void shouldKeepLatestMovementFirst() {
+        inventory.addStock(10, employee);
+        inventory.addStock(5, employee);
+
+        InventoryMovement latest = inventory.getInventoryMovements().getFirst();
+        assertEquals(10, latest.getPreviousStock());
+        assertEquals(15, latest.getNewStock());
+    }
 
     @Test
-    void shouldRemoveStock(){
-        warehouse = buildWarehouse(1L, true);
-        product = buildProduct(1L, BigDecimal.valueOf(10.00), true);
+    void shouldThrowWhenAddingZeroOrNegativeStock() {
+        assertThrows(IllegalArgumentException.class, () -> inventory.addStock(0, employee));
+        assertThrows(IllegalArgumentException.class, () -> inventory.addStock(-4, employee));
 
-        inventory = WarehouseInventory.create(warehouse, product, 20);
+        assertEquals(0, inventory.getStock());
+        assertTrue(inventory.getInventoryMovements().isEmpty());
+    }
 
-        inventory.removeStock(10, buildEmployee(1L));
+    // -- removeStock --
+
+    @Test
+    void shouldRemoveStock() {
+        inventory.addStock(20, employee);
+
+        inventory.removeStock(10, employee);
 
         assertEquals(10, inventory.getStock());
     }
 
     @Test
-    void shouldAddInventoryMovementWhenRemoveAStock(){
-        warehouse = buildWarehouse(1L, true);
-        product = buildProduct(1L, BigDecimal.valueOf(10.00), true);
+    void shouldAllowRemovingTheWholeStock() {
+        inventory.addStock(20, employee);
 
-        inventory = WarehouseInventory.create(warehouse, product, 20);
+        inventory.removeStock(20, employee);
 
-        inventory.removeStock(10, buildEmployee(3L));
-
-        assertEquals(1, inventory.getInventoryMovements().size());
-        assertThat(inventory.getInventoryMovements().getFirst().getType())
-                .isEqualByComparingTo(InventoryMovementType.OUT);
+        assertEquals(0, inventory.getStock());
     }
 
+    @Test
+    void shouldAddInventoryMovementWhenRemoveStock() {
+        inventory.addStock(20, employee);
 
+        inventory.removeStock(10, employee);
 
+        // one IN from the setup plus the OUT
+        assertEquals(2, inventory.getInventoryMovements().size());
 
+        InventoryMovement movement = inventory.getInventoryMovements().getFirst();
+        assertThat(movement.getType()).isEqualByComparingTo(InventoryMovementType.OUT);
+        assertEquals(10, movement.getQuantity());
+        assertEquals(20, movement.getPreviousStock());
+        assertEquals(10, movement.getNewStock());
+    }
+
+    @Test
+    void shouldThrowWhenRemovingMoreThanAvailableStock() {
+        inventory.addStock(5, employee);
+
+        assertThrows(InsufficientStockException.class,
+                () -> inventory.removeStock(10, employee));
+
+        // nothing changed: same stock, only the original IN movement
+        assertEquals(5, inventory.getStock());
+        assertEquals(1, inventory.getInventoryMovements().size());
+    }
+
+    @Test
+    void shouldThrowWhenRemovingFromEmptyInventory() {
+        assertThrows(InsufficientStockException.class,
+                () -> inventory.removeStock(1, employee));
+
+        assertEquals(0, inventory.getStock());
+        assertTrue(inventory.getInventoryMovements().isEmpty());
+    }
+
+    @Test
+    void shouldThrowWhenRemovingZeroOrNegativeStock() {
+        inventory.addStock(20, employee);
+
+        assertThrows(IllegalArgumentException.class, () -> inventory.removeStock(0, employee));
+        assertThrows(IllegalArgumentException.class, () -> inventory.removeStock(-3, employee));
+
+        assertEquals(20, inventory.getStock());
+    }
 }

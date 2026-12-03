@@ -11,14 +11,8 @@ public interface WarehouseInventoryRepository
         extends JpaRepository<WarehouseInventoryEntity, Long> {
 
 
-    @Query("""
-            SELECT i FROM WarehouseInventoryEntity i
-            WHERE i.product.id = :productId AND i.warehouse.id = :warehouseId
-            """)
-    Optional<WarehouseInventoryEntity>
-    findByProductIdAndWarehouseId(
-            @Param("productId") Long productId,
-            @Param("warehouseId") Long warehouseId);
+    Optional<WarehouseInventoryEntity> findByProductIdAndWarehouseId(
+            Long productId, Long warehouseId);
 
 
     @Query("""

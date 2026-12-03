@@ -58,8 +58,9 @@ public class OrderController {
             @ApiResponse(responseCode = "201", description = "Order created successfully",
                     content = @Content(schema = @Schema(implementation = CreateOrderResponse.class))),
             @ApiResponse(responseCode = "400", description = "Invalid request or validation error",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "Insufficient stock available",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-
     })
     @PostMapping
     public ResponseEntity<CreateOrderResponse> create(

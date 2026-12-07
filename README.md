@@ -2,6 +2,8 @@
 
 **Business domain service** for Arka — a B2B technology distribution platform. Owns orders, products, inventory, suppliers, shipping, and reporting.
 
+**For more information about this project visit**  [arkadistributions.co](https://docs.arkadistributions.co/)
+
 > This service is one half of the Arka system. For the full architecture (service boundaries, event-driven flow, infra, diagrams), see the [system-level documentation](https://docs.arkadistributions.co/) and the auth service repo, [`arka-auth`](https://github.com/Davyd17/back-arka-auth.git).
 
 ---
@@ -86,9 +88,9 @@ JUnit 5, Mockito, AssertJ for domain/use case tests; Testcontainers (Postgres) f
 
 ## API Documentation
 
-- **Swagger UI:** `/swagger-ui.html`
-- **Postman collection:** [link](#)
-- **Full system docs:** [landing page](#)
+- **Swagger UI:** [API Docs](https://api.arkadistributions.co/swagger-ui/index.html)
+- **Postman collection:** [link](https://www.postman.com/appi-team-1046/back-arka)
+- **Full system docs:** [landing page](https://docs.arkadistributions.co/)
 
 ---
 

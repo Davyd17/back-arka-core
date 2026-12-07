@@ -16,8 +16,6 @@ import com.arka.order.dto.CreateOrderOut;
 import com.arka.order.dto.OrderOut;
 import com.arka.order.dto.UpdateOrderOut;
 import com.arka.product.dto.ProductSummaryOut;
-import com.arka.request.CreateOrderRequest;
-import com.arka.request.UpdateOrderRequest;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +26,8 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -72,6 +72,25 @@ class OrderControllerTest {
     private FindOrdersByEmailUseCase findOrdersByEmailUseCase;
 
     private final String OWNER_EMAIL = "john.wick@example.com";
+
+    private ResultActions patchOrder(Long orderId, Map<String, Object> body) throws Exception {
+        return mockMvc.perform(patch("/api/v1/orders/{orderId}", orderId)
+                .with(jwt().jwt(builder -> builder.subject(OWNER_EMAIL)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)));
+    }
+
+    private UpdateOrderOut buildUpdateOrderOut(Long orderId, String notes) {
+        return new UpdateOrderOut(
+                orderId,
+                "ORD-2026-001",
+                OrderStatus.PENDING,
+                notes,
+                OrderType.PURCHASE,
+                Instant.now(),
+                buildUpdateContact(1L),
+                List.of(buildUpdateOrderItem(1L, 1L, 5)));
+    }
 
     private ProductSummaryOut buildProductOutput(Long id) {
         return new ProductSummaryOut(
@@ -363,6 +382,96 @@ class OrderControllerTest {
 
         // Verifies status update and email notification were both called
         verify(updateOrderStatusUsecase).execute(eq(orderId), eq(OrderStatus.AUTHORIZED));
+    }
+
+    // ---------- PATCH /orders/{id}: partial updates ----------
+
+    @Test
+    void shouldUpdateOnlyNotesAndReturn200() throws Exception {
+        Long orderId = 1L;
+        when(modifyOrderUseCase.execute(any(), eq(orderId), eq(OWNER_EMAIL)))
+                .thenReturn(buildUpdateOrderOut(orderId, "Only notes changed"));
+
+        patchOrder(orderId, Map.of("notes", "Only notes changed"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.notes").value("Only notes changed"));
+
+        verify(modifyOrderUseCase).execute(any(), eq(orderId), eq(OWNER_EMAIL));
+    }
+
+    @Test
+    void shouldUpdateOnlyItemsAndReturn200() throws Exception {
+        Long orderId = 1L;
+        when(modifyOrderUseCase.execute(any(), eq(orderId), eq(OWNER_EMAIL)))
+                .thenReturn(buildUpdateOrderOut(orderId, "Test notes"));
+
+        Map<String, Object> item = Map.of("productId", 1L, "quantity", 5);
+
+        patchOrder(orderId, Map.of("items", Set.of(item)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(orderId));
+
+        verify(modifyOrderUseCase).execute(any(), eq(orderId), eq(OWNER_EMAIL));
+    }
+
+    @Test
+    void shouldReturn400WhenUpdatePayloadIsEmpty() throws Exception {
+        patchOrder(1L, Map.of())
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(modifyOrderUseCase);
+    }
+
+    @Test
+    void shouldReturn400WhenOnlyAnEmptyItemsSetIsSent() throws Exception {
+        // an empty set counts as "nothing to update"
+        patchOrder(1L, Map.of("items", List.of()))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(modifyOrderUseCase);
+    }
+
+// ---------- PATCH /orders/{id}: item validation ----------
+
+    @Test
+    void shouldReturn400WhenUpdatedItemQuantityIsZero() throws Exception {
+        Map<String, Object> item = Map.of("productId", 1L, "quantity", 0);
+
+        patchOrder(1L, Map.of("items", Set.of(item)))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(modifyOrderUseCase);
+    }
+
+    @Test
+    void shouldReturn400WhenUpdatedItemQuantityExceedsMaximum() throws Exception {
+        Map<String, Object> item = Map.of("productId", 1L, "quantity", 10_001);
+
+        patchOrder(1L, Map.of("items", Set.of(item)))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(modifyOrderUseCase);
+    }
+
+    @Test
+    void shouldReturn400WhenUpdatedItemQuantityIsMissing() throws Exception {
+        // relies on quantity being Integer: with a primitive int it would arrive as 0
+        Map<String, Object> item = Map.of("productId", 1L);
+
+        patchOrder(1L, Map.of("items", Set.of(item)))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(modifyOrderUseCase);
+    }
+
+    @Test
+    void shouldReturn400WhenUpdatedItemProductIdIsMissing() throws Exception {
+        Map<String, Object> item = Map.of("quantity", 5);
+
+        patchOrder(1L, Map.of("items", Set.of(item)))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(modifyOrderUseCase);
     }
 
     @Test

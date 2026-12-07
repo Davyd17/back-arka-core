@@ -1,5 +1,6 @@
 package com.arka.exceptions;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.mapping.PropertyReferenceException;
@@ -9,6 +10,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.time.LocalDateTime;
 
@@ -61,7 +63,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleInvalidEditableStatus(InvalidEditableStatusException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ErrorResponse(
-                        "INVALID_STATUS", ex.getMessage(),LocalDateTime.now()));
+                        "INVALID_STATUS", ex.getMessage(), LocalDateTime.now()));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
@@ -79,7 +81,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(UnauthorizedException.class)
-    public ResponseEntity<ErrorResponse> handleUnauthorizedAccess(UnauthorizedException ex){
+    public ResponseEntity<ErrorResponse> handleUnauthorizedAccess(UnauthorizedException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(new ErrorResponse("FORBIDDEN",
                         "You don't have access to this resource",
@@ -87,19 +89,19 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(NotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleNotFoundResource(NotFoundException ex){
+    public ResponseEntity<ErrorResponse> handleNotFoundResource(NotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse(
-                        "NOT_FOUND", ex.getMessage(), LocalDateTime.now()));
+                "NOT_FOUND", ex.getMessage(), LocalDateTime.now()));
     }
 
     @ExceptionHandler(InsufficientStockException.class)
-    public ResponseEntity<ErrorResponse> handleInsufficientStock(InsufficientStockException ex){
+    public ResponseEntity<ErrorResponse> handleInsufficientStock(InsufficientStockException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorResponse(
                 "INSUFFICIENT_STOCK", ex.getMessage(), LocalDateTime.now()));
     }
 
     @ExceptionHandler(AlreadyExistsException.class)
-    public ResponseEntity<ErrorResponse> handleAlreadyExists(AlreadyExistsException ex){
+    public ResponseEntity<ErrorResponse> handleAlreadyExists(AlreadyExistsException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResponse(
                 "ALREADY_EXISTS", ex.getMessage(), LocalDateTime.now()));
     }
@@ -120,4 +122,29 @@ public class GlobalExceptionHandler {
                         "An unexpected error occurred",
                         LocalDateTime.now()));
     }
+
+    @ExceptionHandler(UnsupportedReportFormatException.class)
+    public ResponseEntity<ErrorResponse> handleUnsupportedReportFormat(
+            UnsupportedReportFormatException ex) {
+
+        log.warn("Unsupported report export: format={}, type={}",
+                ex.getFormat(), ex.getReportType());
+
+        return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED)
+                .body(new ErrorResponse("UNSUPPORTED_FORMAT",
+                        String.format("Report format %s is not supported for this report", ex.getFormat()),
+                        LocalDateTime.now()));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleTypeMismatch(
+            MethodArgumentTypeMismatchException ex) {
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ErrorResponse("BAD_REQUEST",
+                        "Invalid value '" + ex.getValue() + "' for parameter '" + ex.getName() + "'",
+                        LocalDateTime.now()));
+    }
+
+
 }

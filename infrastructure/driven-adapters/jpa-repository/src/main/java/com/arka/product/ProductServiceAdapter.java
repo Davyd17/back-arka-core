@@ -58,4 +58,9 @@ public class ProductServiceAdapter implements ProductGateway {
 
         return PageableMapper.toPageWrapper(result, mapper::toDomain);
     }
+
+    @Override
+    public boolean existsById(Long productId) {
+        return repository.existsById(productId);
+    }
 }

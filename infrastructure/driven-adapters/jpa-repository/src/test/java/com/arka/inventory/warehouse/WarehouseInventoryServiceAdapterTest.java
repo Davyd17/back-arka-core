@@ -1,11 +1,11 @@
 package com.arka.inventory.warehouse;
 
-import com.arka.employee.EmployeeEntity;
 import com.arka.employee.EmployeeEntityMapper;
 import com.arka.employee.EmployeeEntityMapperImpl;
 import com.arka.entities.Employee;
+import com.arka.entities.inventory.InventoryMovement;
 import com.arka.entities.inventory.WarehouseInventory;
-import com.arka.entities.product.Product;
+import com.arka.enums.InventoryMovementType;
 import com.arka.factory.EmployeeTestDataFactory;
 import com.arka.factory.ProductTestDataFactory;
 import com.arka.factory.WarehouseTestDataFactory;
@@ -41,6 +41,7 @@ import static org.junit.jupiter.api.Assertions.*;
         WarehouseEntityMapperImpl.class})
 @ActiveProfiles("test")
 class WarehouseInventoryServiceAdapterTest {
+
     @Autowired
     private WarehouseInventoryRepository warehouseInventoryRepository;
 
@@ -76,45 +77,75 @@ class WarehouseInventoryServiceAdapterTest {
         persistedWarehouse = warehouseTestDataFactory.createWarehouse();
     }
 
+    // ---------- helpers ----------
+
+    private WarehouseInventory newInventory(WarehouseEntity warehouse, ProductEntity product) {
+        return WarehouseInventory.create(
+                warehouseEntityMapper.toDomain(warehouse),
+                productEntityMapper.toDomain(product));
+    }
+
+    private Employee persistedEmployee() {
+        return employeeEntityMapper.toDomain(employeeTestDataFactory.createEmployee());
+    }
+
+    private void flushAndClear() {
+        entityManager.flush();
+        entityManager.clear();
+    }
+
+    // ---------- save ----------
+
     @Test
-    void shouldSaveWarehouseInventory() {
-        // Given
-        WarehouseInventory warehouseInventory =
-                WarehouseInventory.create(
-                        warehouseEntityMapper.toDomain(persistedWarehouse),
-                        productEntityMapper.toDomain(persistedProduct),
-                        50);
+    void shouldSaveNewInventoryWithZeroStockAndNoMovements() {
+        // Given: a freshly created inventory starts empty
+        WarehouseInventory warehouseInventory = newInventory(persistedWarehouse, persistedProduct);
 
         // When
         WarehouseInventory savedInventory =
                 warehouseInventoryServiceAdapter.save(warehouseInventory);
+        flushAndClear();
 
         // Then
         assertNotNull(savedInventory.getId());
+        assertEquals(0, savedInventory.getStock());
 
-        Optional<WarehouseInventoryEntity> foundInventory =
-                warehouseInventoryRepository.findById(savedInventory.getId());
+        WarehouseInventoryEntity found =
+                warehouseInventoryRepository.findById(savedInventory.getId()).orElseThrow();
 
-        assertTrue(foundInventory.isPresent());
-        assertEquals(savedInventory.getStock(), foundInventory.get().getStock());
-        assertEquals(savedInventory.getProduct().getName(),
-                foundInventory.get().getProduct().getName());
+        assertEquals(0, found.getStock());
+        assertEquals(persistedProduct.getName(), found.getProduct().getName());
+        assertTrue(found.getInventoryMovements().isEmpty());
+    }
+
+    @Test
+    void shouldSaveInventoryWithStockAddedAfterCreation() {
+        // Given
+        WarehouseInventory warehouseInventory = newInventory(persistedWarehouse, persistedProduct);
+        warehouseInventory.addStock(60, persistedEmployee());
+
+        // When
+        WarehouseInventory savedInventory =
+                warehouseInventoryServiceAdapter.save(warehouseInventory);
+        flushAndClear();
+
+        // Then
+        assertEquals(60, savedInventory.getStock());
+
+        WarehouseInventoryEntity found =
+                warehouseInventoryRepository.findById(savedInventory.getId()).orElseThrow();
+
+        assertEquals(60, found.getStock());
+        assertEquals(1, found.getInventoryMovements().size());
     }
 
     @Test
     void shouldMaintainInventoryMovementBidirectionalRelationShipWhenAddStock() {
         // Given
-        EmployeeEntity employeeEntity = employeeTestDataFactory.createEmployee();
-        Employee employee = employeeEntityMapper.toDomain(employeeEntity);
+        WarehouseInventory warehouseInventory = newInventory(persistedWarehouse, persistedProduct);
 
-        WarehouseInventory warehouseInventory =
-                WarehouseInventory.create(
-                        warehouseEntityMapper.toDomain(persistedWarehouse),
-                        productEntityMapper.toDomain(persistedProduct),
-                        50);
-
-        // Add stock which records a new movement
-        warehouseInventory.addStock(60, employee);
+        // Adding stock records a new movement (previous 0 -> new 60)
+        warehouseInventory.addStock(60, persistedEmployee());
 
         // When
         WarehouseInventory savedInventory =
@@ -122,35 +153,94 @@ class WarehouseInventoryServiceAdapterTest {
 
         // Then
         assertFalse(savedInventory.getInventoryMovements().isEmpty());
-        assertNotNull(savedInventory.getInventoryMovements().getFirst());
 
-        WarehouseInventoryEntity movement = warehouseInventoryRepository
+        InventoryMovement savedMovement = savedInventory.getInventoryMovements().getFirst();
+        assertNotNull(savedMovement);
+        assertEquals(InventoryMovementType.IN, savedMovement.getType());
+        assertEquals(0, savedMovement.getPreviousStock());
+        assertEquals(60, savedMovement.getNewStock());
+
+        WarehouseInventoryEntity inventoryEntity = warehouseInventoryRepository
                 .findById(savedInventory.getId()).orElseThrow();
 
-        assertFalse(movement.getInventoryMovements().isEmpty());
+        assertFalse(inventoryEntity.getInventoryMovements().isEmpty());
 
-        movement.getInventoryMovements().forEach(m ->
+        inventoryEntity.getInventoryMovements().forEach(m ->
                 assertNotNull(m.getWarehouseInventory(),
                         "Each movement should reference back to its warehouse inventory"));
     }
 
+    // ---------- findInventoryFor(productId, warehouseId) ----------
+
+    @Test
+    void shouldFindInventoryByProductAndWarehouse() {
+        // Given
+        WarehouseInventory saved = warehouseInventoryServiceAdapter.save(
+                newInventory(persistedWarehouse, persistedProduct));
+        flushAndClear();
+
+        // When
+        Optional<WarehouseInventory> result =
+                warehouseInventoryServiceAdapter.findInventoryFor(
+                        persistedProduct.getId(), persistedWarehouse.getId());
+
+        // Then
+        assertTrue(result.isPresent());
+        assertEquals(saved.getId(), result.get().getId());
+        assertEquals(persistedProduct.getId(), result.get().getProduct().getId());
+        assertEquals(persistedWarehouse.getId(), result.get().getWarehouse().getId());
+    }
+
+    @Test
+    void shouldReturnEmptyWhenProductHasNoInventoryInThatWarehouse() {
+        // Given: the product has stock in one warehouse only
+        warehouseInventoryServiceAdapter.save(
+                newInventory(persistedWarehouse, persistedProduct));
+
+        WarehouseEntity otherWarehouse = warehouseTestDataFactory.createWarehouse();
+        flushAndClear();
+
+        // When
+        Optional<WarehouseInventory> result =
+                warehouseInventoryServiceAdapter.findInventoryFor(
+                        persistedProduct.getId(), otherWarehouse.getId());
+
+        // Then
+        assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void shouldReturnEmptyWhenWarehouseHasNoInventoryForThatProduct() {
+        // Given
+        warehouseInventoryServiceAdapter.save(
+                newInventory(persistedWarehouse, persistedProduct));
+
+        ProductEntity otherProduct = productTestDataFactory.createProduct();
+        flushAndClear();
+
+        // When
+        Optional<WarehouseInventory> result =
+                warehouseInventoryServiceAdapter.findInventoryFor(
+                        otherProduct.getId(), persistedWarehouse.getId());
+
+        // Then
+        assertTrue(result.isEmpty());
+    }
+
+    // ---------- low stock ----------
+
     @Test
     void shouldListLowStockInventoryByWarehouseId() {
         // Given
-        WarehouseInventory lowStockInventory =
-                WarehouseInventory.create(
-                        warehouseEntityMapper.toDomain(persistedWarehouse),
-                        productEntityMapper.toDomain(persistedProduct),
-                        5);
+        Employee responsible = persistedEmployee();
 
-        ProductEntity normalStockProduct =
-                productTestDataFactory.createProduct();
+        WarehouseInventory lowStockInventory = newInventory(persistedWarehouse, persistedProduct);
+        lowStockInventory.addStock(5, responsible);
 
-        WarehouseInventory normalStockInventory =
-                WarehouseInventory.create(
-                        warehouseEntityMapper.toDomain(persistedWarehouse),
-                        productEntityMapper.toDomain(normalStockProduct),
-                        50);
+        ProductEntity normalStockProduct = productTestDataFactory.createProduct();
+
+        WarehouseInventory normalStockInventory = newInventory(persistedWarehouse, normalStockProduct);
+        normalStockInventory.addStock(50, responsible);
 
         warehouseInventoryServiceAdapter.save(lowStockInventory);
         warehouseInventoryServiceAdapter.save(normalStockInventory);
@@ -159,10 +249,8 @@ class WarehouseInventoryServiceAdapterTest {
 
         // When
         List<LowStockReportData.Item> result =
-                warehouseInventoryServiceAdapter
-                        .listLowStockInventoryByWarehouseId(
-                                persistedWarehouse.getId(),
-                                threshold);
+                warehouseInventoryServiceAdapter.listLowStockInventoryByWarehouseId(
+                        persistedWarehouse.getId(), threshold);
 
         // Then
         assertEquals(1, result.size());
@@ -176,8 +264,3 @@ class WarehouseInventoryServiceAdapterTest {
         assertEquals(persistedProduct.getCategory().getName(), item.category());
     }
 }
-
-
-
-
-

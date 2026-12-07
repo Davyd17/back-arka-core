@@ -19,4 +19,6 @@ public interface ProductGateway {
             (Instant since, Instant until);
 
     PageWrapper<Product> findAll(PageableIn pageableIn);
+
+    boolean existsById(Long productId);
 }

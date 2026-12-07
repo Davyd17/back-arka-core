@@ -1,5 +1,6 @@
 package com.arka;
 
+import com.arka.exceptions.UnsupportedReportFormatException;
 import com.arka.report.ExportFormat;
 import com.arka.report.gateway.ExportGateway;
 import lombok.RequiredArgsConstructor;
@@ -35,12 +36,8 @@ public class ExportServiceAdapter implements ExportGateway {
                 .filter(e -> e.getFormat() == format)
                 .filter(e -> e.getDataType().isAssignableFrom(data.getClass()))
                 .findFirst()
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "No exporter found for format " + format +
-                                        " and type " + data.getClass().getSimpleName()
-                        )
-                );
+                .orElseThrow(() -> new UnsupportedReportFormatException(
+                        String.valueOf(format), data.getClass().getSimpleName()));
 
         return strategy.export(data);
     }

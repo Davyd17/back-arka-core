@@ -7,7 +7,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum ExportFormat {
 
-    CSV("text/csv;charset=UTF-8", "csv");
+    CSV("text/csv;charset=UTF-8", "csv"),
+    PDF("application/pdf;charset=UTF-8", "pdf");
 
     private final String mimeType;
     private final String fileExtension;

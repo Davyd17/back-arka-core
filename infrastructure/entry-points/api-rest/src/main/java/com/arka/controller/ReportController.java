@@ -51,22 +51,24 @@ public class ReportController {
                     responseCode = "404",
                     description = "Warehouse inventory not found",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))
+            ),
+            @ApiResponse(
+                    responseCode = "501",
+                    description = "PDF is accepted but not implemented yet",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))
             )
     })
-    @GetMapping("warehouse/{warehouseInventoryId}/low-stock")
+    @GetMapping("warehouse/{warehouseId}/low-stock")
     public final ResponseEntity<byte[]> getLowStockReport(
-            @Parameter(description = "Target warehouse inventory ID", example = "1")
-            @PathVariable Long warehouseInventoryId,
+            @Parameter(description = "Target warehouse ID", example = "1")
+            @PathVariable Long warehouseId,
             @Parameter(description = "Stock threshold value", example = "40")
             @RequestParam(defaultValue = "40") int threshold,
             @Parameter(description = "Export file attachmentFormat only CSV for now", example = "CSV")
             @RequestParam(defaultValue = "CSV") ExportFormat format){
 
         byte[] file = generateLowStockReportUseCase.execute(
-                warehouseInventoryId,
-                threshold,
-                format
-        );
+                warehouseId, threshold, format);
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION,

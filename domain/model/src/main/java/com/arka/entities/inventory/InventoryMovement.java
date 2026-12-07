@@ -37,13 +37,15 @@ public class InventoryMovement {
                 .quantity(quantity)
                 .previousStock(previousStock)
                 .newStock(newStock)
+                .notes("")
                 .product(product)
                 .employee(employee)
                 .build();
     }
 
-    public void updateNotes(String notes){
-        this.notes = notes;
-    }
+    public void updateNotes(String notes) {
 
+        if (notes != null)
+            this.notes = notes;
+    }
 }

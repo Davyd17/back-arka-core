@@ -1,6 +1,6 @@
 # arka-core
 
-**Business domain service** for Arka — a B2B technology distribution platform. Owns orders, products, inventory, suppliers, shipping, and reporting.
+**Business domain service** for Arka — a B2B distributor of tech products platform. Owns orders, products, inventory, suppliers, shipping, and reporting.
 
 **For more information about this project visit**  [arkadistributions.co](https://docs.arkadistributions.co/)
 

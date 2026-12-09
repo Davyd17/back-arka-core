@@ -2,7 +2,7 @@
 
 **Business domain service** for Arka — a platform for a B2B distributor of tech products. Owns orders, products, inventory, suppliers, shipping, and reporting.
 
-**For more information about this project visit**  [arkadistributions.co](https://docs.arkadistributions.co/)
+**For more information about this project visit**  [arkadistributions.co](https://arkadistributions.co/)
 
 > This service is one half of the Arka system. For the full architecture (service boundaries, event-driven flow, infra, diagrams), see the [system-level documentation](https://docs.arkadistributions.co/) and the auth service repo, [`arka-auth`](https://github.com/Davyd17/back-arka-auth.git).
 

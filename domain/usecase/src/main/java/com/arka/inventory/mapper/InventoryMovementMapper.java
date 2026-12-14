@@ -12,6 +12,6 @@ import org.mapstruct.Mapper;
 })
 public interface InventoryMovementMapper {
 
-    CreateInventoryMovementOut toOut(InventoryMovement domain);
+    CreateInventoryMovementOut toCreateOut(InventoryMovement domain);
 }
 

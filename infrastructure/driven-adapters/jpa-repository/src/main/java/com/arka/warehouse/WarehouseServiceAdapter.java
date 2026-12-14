@@ -20,4 +20,9 @@ public class WarehouseServiceAdapter implements WarehouseGateway {
         return repository.findById(id)
                 .map(mapper::toDomain);
     }
+
+    @Override
+    public boolean existsById(Long warehouseId) {
+        return repository.existsById(warehouseId);
+    }
 }

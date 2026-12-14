@@ -13,13 +13,10 @@ import com.arka.inventory.mapper.InventoryMovementMapper;
 import com.arka.enums.InventoryMovementType;
 import com.arka.inventory.service.WarehouseService;
 import com.arka.party.service.EmployeeService;
-import com.arka.inventory.service.WarehouseInventoryService;
 import com.arka.product.service.ProductService;
 import com.arka.util.NullValidator;
 import lombok.RequiredArgsConstructor;
 import org.mapstruct.factory.Mappers;
-
-import java.util.Optional;
 
 @RequiredArgsConstructor
 public class RegisterInventoryMovementUseCase {
@@ -60,7 +57,7 @@ public class RegisterInventoryMovementUseCase {
 
         WarehouseInventory saved = inventoryGateway.save(inventory);
 
-        return movementMapper.toOut(saved.getInventoryMovements().peek());
+        return movementMapper.toCreateOut(saved.getInventoryMovements().peek());
     }
 
     private void checkNewInventoryMovement(

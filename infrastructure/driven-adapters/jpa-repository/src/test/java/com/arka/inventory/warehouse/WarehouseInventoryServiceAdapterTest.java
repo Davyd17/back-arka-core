@@ -14,6 +14,9 @@ import com.arka.product.ProductEntity;
 import com.arka.product.ProductEntityMapper;
 import com.arka.product.ProductEntityMapperImpl;
 import com.arka.report.dto.LowStockReportData;
+import com.arka.util.pagination.PageSortDirection;
+import com.arka.util.pagination.PageWrapper;
+import com.arka.util.pagination.PageableIn;
 import com.arka.warehouse.WarehouseEntity;
 import com.arka.warehouse.WarehouseEntityMapper;
 import com.arka.warehouse.WarehouseEntityMapperImpl;
@@ -262,5 +265,61 @@ class WarehouseInventoryServiceAdapterTest {
         assertEquals(persistedProduct.getSku(), item.sku());
         assertEquals(persistedProduct.getName(), item.name());
         assertEquals(persistedProduct.getCategory().getName(), item.category());
+    }
+
+    // ---------- listWarehouseInventoryBy(warehouseId, pageInput) ----------
+
+    @Test
+    void shouldListWarehouseInventoryByWarehouseId() {
+        // Given
+        ProductEntity secondProduct = productTestDataFactory.createProduct();
+        WarehouseEntity otherWarehouse = warehouseTestDataFactory.createWarehouse();
+
+        WarehouseInventory firstInventory = warehouseInventoryServiceAdapter.save(
+                newInventory(persistedWarehouse, persistedProduct));
+        WarehouseInventory secondInventory = warehouseInventoryServiceAdapter.save(
+                newInventory(persistedWarehouse, secondProduct));
+        warehouseInventoryServiceAdapter.save(
+                newInventory(otherWarehouse, persistedProduct));
+
+        flushAndClear();
+
+        PageableIn pageInput = new PageableIn(0, 10, "id", PageSortDirection.ASC);
+
+        // When
+        PageWrapper<WarehouseInventory> result =
+                warehouseInventoryServiceAdapter.listWarehouseInventoryBy(
+                        persistedWarehouse.getId(), pageInput);
+
+        // Then
+        assertNotNull(result);
+        assertEquals(2, result.content().size());
+        assertEquals(2L, result.totalElements());
+        assertTrue(result.content().stream()
+                .allMatch(inv -> inv.getWarehouse().getId().equals(persistedWarehouse.getId())));
+        assertTrue(result.content().stream()
+                .map(WarehouseInventory::getId)
+                .toList()
+                .containsAll(List.of(firstInventory.getId(), secondInventory.getId())));
+    }
+
+    @Test
+    void
+    shouldReturnEmptyPageWrapperWhenNoInventoryExistsForWarehouse() {
+        // Given
+        WarehouseEntity emptyWarehouse = warehouseTestDataFactory.createWarehouse();
+        flushAndClear();
+
+        PageableIn pageInput = new PageableIn(0, 10, "id", PageSortDirection.ASC);
+
+        // When
+        PageWrapper<WarehouseInventory> result =
+                warehouseInventoryServiceAdapter.listWarehouseInventoryBy(
+                        emptyWarehouse.getId(), pageInput);
+
+        // Then
+        assertNotNull(result);
+        assertTrue(result.content().isEmpty());
+        assertEquals(0L, result.totalElements());
     }
 }

@@ -1,5 +1,7 @@
 package com.arka.inventory.warehouse;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -34,4 +36,6 @@ public interface WarehouseInventoryRepository
             WHERE i.product.id = :productId
             """)
     int getTotalStockByProductId(@Param("productId") Long productId);
+
+    Page<WarehouseInventoryEntity> findAllByWarehouseId(Long warehouseId, Pageable pageable);
 }

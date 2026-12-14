@@ -4,7 +4,11 @@ import com.arka.entities.inventory.WarehouseInventory;
 import com.arka.inventory.gateway.WarehouseInventoryGateway;
 import com.arka.inventory.movements.InventoryMovementEntity;
 import com.arka.report.dto.LowStockReportData;
+import com.arka.util.PageableMapper;
+import com.arka.util.pagination.PageWrapper;
+import com.arka.util.pagination.PageableIn;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -55,5 +59,15 @@ public class WarehouseInventoryServiceAdapter implements WarehouseInventoryGatew
     @Override
     public int getTotalStockByProductId(Long productId) {
         return repository.getTotalStockByProductId(productId);
+    }
+
+    @Override
+    public PageWrapper<WarehouseInventory> listWarehouseInventoryBy(
+            Long warehouseId, PageableIn pageInput) {
+
+        Page<WarehouseInventoryEntity> inventory = repository.findAllByWarehouseId(
+                warehouseId, PageableMapper.toPageable(pageInput));
+
+        return PageableMapper.toPageWrapper(inventory, mapper::toDomain);
     }
 }

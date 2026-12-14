@@ -54,7 +54,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/suppliers/categories/**",
                                 "/api/v1/reports/**",
-                                "/api/v1/shopping-carts/abandoned").hasRole("ADMIN")
+                                "/api/v1/shopping-carts/abandoned",
+                                "/api/v1/warehouse-inventory/{warehouseId}").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/products",
                                 "/api/v1/suppliers",
